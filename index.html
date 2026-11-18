@@ -281,6 +281,14 @@ ul.list > .ev, ul.list > .task{margin-left:-8px;margin-right:-8px;padding-left:8
 .ympick button{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:12px 0;font-size:15px}
 .ympick button:hover{background:var(--hover)}
 .ympick button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+/* new event <-> new task flip */
+.mflip{border:0;background:transparent;font:inherit;color:inherit;padding:0;cursor:pointer;display:inline-flex;align-items:baseline;gap:8px}
+.mflip span{font-size:12.5px;font-weight:500;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:999px}
+.mflip:hover span{background:var(--accent);color:var(--on-accent)}
+.modal.flipout{animation:flipOut .16s ease-in forwards}
+.modal.flipin{animation:flipIn .26s ease-out}
+@keyframes flipOut{to{transform:perspective(900px) rotateY(90deg);opacity:.6}}
+@keyframes flipIn{from{transform:perspective(900px) rotateY(-90deg);opacity:.6}to{transform:none;opacity:1}}
 /* presets */
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:4px 11px 4px 8px;font-size:13px}
@@ -1609,6 +1617,32 @@ function eventModal(id, date){
     },
     id ? () => removeItem(id) : null);
   wireColors(f);
+  if (!id) flipTitle("새 일정", "할 일", () => newTaskModal(f.date.value || date, f.title.value));
+}
+
+/* 새 일정 ⇄ 새 할 일: 제목을 누르면 카드가 뒤집히듯 전환 */
+function flipTitle(label, other, go){
+  const h = modal.querySelector("h3");
+  h.innerHTML = `<button type="button" class="mflip" title="${other}로 바꾸기">${label} <span>⇄ ${other}</span></button>`;
+  h.querySelector("button").onclick = () => {
+    modal.classList.remove("flipin"); modal.classList.add("flipout");
+    setTimeout(() => { modal.classList.remove("flipout"); go(); modal.classList.add("flipin"); setTimeout(() => modal.classList.remove("flipin"), 260); }, 160);
+  };
+}
+function newTaskModal(date, title = ""){
+  const d0 = !date || date < S.today ? S.today : date;
+  const f = openModal("새 할 일", `
+    <div class="field"><label>할 일</label><input name="title" value="${esc(title)}" placeholder="예: 과제 제출" required></div>
+    <div class="field"><label>날짜</label><input type="date" name="date" value="${esc(d0)}" required></div>
+    <div class="field"><label>메모</label><textarea name="memo" rows="2"></textarea></div>`,
+    f => {
+      const t = f.title.value.trim(); if (!t) return "내용을 적어줘.";
+      const d = f.date.value; if (!d) return "날짜를 골라줘.";
+      if (d < S.today) return "지난 날짜엔 할 일을 넣을 수 없어 (못 끝낸 건 자동으로 오늘로 이월돼).";
+      save(uid("td"), {kind:"task", title:t, date:d, origDate:d, done:false, memo:f.memo.value.trim(), created:Date.now()});
+    });
+  flipTitle("새 할 일", "일정", () => eventModal(null, f.date.value || d0));
+  modal.querySelector("h3 + form input[name=title]").value = title;
 }
 
 function taskModal(id){
