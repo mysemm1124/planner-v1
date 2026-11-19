@@ -134,7 +134,7 @@ ul.list{list-style:none;margin:0;padding:0}
 .task .mini{opacity:0}
 .task:hover .mini,.task:focus-within .mini{opacity:1}
 @media (hover:none){.task .mini{opacity:1}}
-form.add{display:flex;gap:6px;margin-top:6px}
+form.add{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 form.add input{flex:1;min-width:0;border:1px dashed var(--line);background:transparent;border-radius:8px;padding:7px 10px;outline:none}
 form.add input:focus{border-style:solid;border-color:var(--accent);background:var(--paper)}
 form.add select{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:0 6px}
@@ -289,6 +289,9 @@ ul.list > .ev, ul.list > .task{margin-left:-8px;margin-right:-8px;padding-left:8
 .modal.flipin{animation:flipIn .26s ease-out}
 @keyframes flipOut{to{transform:perspective(900px) rotateY(90deg);opacity:.6}}
 @keyframes flipIn{from{transform:perspective(900px) rotateY(-90deg);opacity:.6}to{transform:none;opacity:1}}
+/* quick-add submit button: appears once something is typed */
+.addsub{flex:none;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);border-radius:8px;padding:0 12px;font-size:13.5px;display:none}
+form.add:has(input[name=t]:not(:placeholder-shown)) .addsub{display:block}
 /* presets */
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:4px 11px 4px 8px;font-size:13px}
@@ -379,6 +382,7 @@ html{color-scheme:light}
 .colors button.on{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
 .days{display:flex;gap:5px}
 .days button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--input);font-size:13px;padding:0}
+.days button{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .days button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .modal-foot{display:flex;gap:8px;margin-top:16px}
 .err{color:var(--sun);font-size:12.5px;min-height:1em}
@@ -565,7 +569,7 @@ function eventRow(e, ds){
     ${multi ? `<span class="range">${parse(e.date).getMonth()+1}/${parse(e.date).getDate()}–${parse(e.endDate).getMonth()+1}/${parse(e.endDate).getDate()}</span>` : ""}
   </li>`;
 }
-const addTaskForm = ds => `<form class="add" data-form="addTask" data-date="${ds}"><input name="t" data-keep="task-${ds}" placeholder="+ 할 일 추가" autocomplete="off"></form>`;
+const addTaskForm = ds => `<form class="add" data-form="addTask" data-date="${ds}"><input name="t" data-keep="task-${ds}" placeholder="+ 할 일 추가" autocomplete="off" enterkeyhint="done"><button type="submit" class="addsub">추가</button></form>`;
 
 const monthRoutineOn = () => (S.items.get("settings") || {}).monthRoutine !== false;
 function routineSect(ds){
@@ -713,17 +717,20 @@ function viewChecklist(){
       ${todayR.length ? `<div class="progress"><i style="width:${todayR.length ? Math.round(rDone/todayR.length*100) : 0}%"></i></div>` : ""}
       ${todayR.length ? grouped(todayR) : `<div class="empty">오늘 할 루틴이 없어.</div>`}
       <form class="add" data-form="addCheck" data-repeat="1">
-        <input name="t" data-keep="ck-routine" placeholder="+ 루틴 추가" autocomplete="off">
-        <select name="r" aria-label="반복"><option value="daily">매일</option><option value="weekly">매주</option><option value="monthly">매월</option></select>
+        <input name="t" data-keep="ck-routine" placeholder="+ 루틴 추가" autocomplete="off" enterkeyhint="done">
+        <select name="r" aria-label="반복" data-act-change="rtRepeat">${[["daily","매일"],["days","요일 선택"],["weekly","매주"],["monthly","매월"]].map(([v,l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+        <button type="submit" class="addsub">추가</button>
+
       </form>
       ${restR.length ? `<details class="rest"><summary>오늘은 쉬는 루틴 ${restR.length}개</summary>${grouped(restR)}</details>` : ""}
-      <div class="muted" style="font-size:12px;margin-top:10px">매일 루틴은 날마다, 매주 루틴은 월요일에, 매월 루틴은 1일에 체크가 새로 풀려. 특정 요일만 하려면 항목을 눌러 요일을 골라줘.</div>
+      <div class="muted" style="font-size:12px;margin-top:10px">매일 루틴은 날마다, 매주 루틴은 월요일에, 매월 루틴은 1일에 체크가 새로 풀려. 특정 요일만 하려면 '요일 선택'을 골라줘. 만든 루틴은 눌러서 고칠 수 있어.</div>
     </div>
     <div class="card panel">
       <div class="sect-title">체크리스트 ${plain.length ? `<span class="badge g">${pDone}/${plain.length}</span>` : ""}<span class="spacer"></span>${pDone ? `<button class="mini" data-act="clearDone">완료 항목 지우기</button>` : ""}</div>
       ${plain.length ? grouped(plain) : `<div class="empty">일정과 상관없는 할 일을 적어둬.</div>`}
       <form class="add" data-form="addCheck">
-        <input name="t" data-keep="ck-plain" placeholder="+ 항목 추가" autocomplete="off">
+        <input name="t" data-keep="ck-plain" placeholder="+ 항목 추가" autocomplete="off" enterkeyhint="done">
+        <button type="submit" class="addsub">추가</button>
       </form>
     </div>
   </div>
@@ -1663,9 +1670,9 @@ function taskModal(id){
     () => removeItem(id));
 }
 
-function checkModal(id){
-  const it = id ? {id, ...S.items.get(id)} : {title:"", repeat:"none", days:[], group:""};
-  const f = openModal(id ? "체크리스트 항목 수정" : "새 체크리스트 항목", `
+function checkModal(id, preset){
+  const it = id ? {id, ...S.items.get(id)} : Object.assign({title:"", repeat:"none", days:[], group:""}, preset || {});
+  const f = openModal(id ? "체크리스트 항목 수정" : (it.repeat !== "none" ? "새 루틴" : "새 체크리스트 항목"), `
     <div class="field"><label>내용</label><input name="title" value="${esc(it.title)}" placeholder="예: 스트레칭 10분" required></div>
     <div class="field"><label>그룹 (선택)</label><input name="group" value="${esc(it.group||"")}" list="groupList" placeholder="예: 건강, 공부, 장보기"></div>
     <div class="field"><label>반복</label>
@@ -1761,6 +1768,18 @@ document.getElementById("view").addEventListener("click", e => {
     }
     case "clearDone": all("check").filter(it => !isRoutine(it) && it.done).forEach(it => removeItem(it.id)); break;
   }
+});
+document.getElementById("view").addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.actChange === "rtRepeat" && e.target.value === "days") {
+    const f = e.target.form, title = f.t.value.trim();
+    e.target.value = "daily"; f.t.value = "";
+    checkModal(null, {title, repeat:"days", days:[]});
+  }
+});
+document.getElementById("view").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+  const f = e.target.closest && e.target.closest("form.add"); if (!f || e.target.name !== "t") return;
+  e.preventDefault(); f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", {cancelable:true, bubbles:true}));
 });
 document.getElementById("view").addEventListener("submit", e => {
   const f = e.target; if (!f.dataset.form) return; e.preventDefault();
