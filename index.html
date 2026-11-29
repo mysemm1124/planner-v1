@@ -212,18 +212,25 @@ body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .dp-d span{font-size:.75em;color:var(--muted)}
 .dp-nav{border:0;background:transparent;color:var(--muted);font-size:1.2em;width:1.6em;height:1.6em;border-radius:50%;cursor:pointer}
 .dp-nav:hover{background:var(--hover);color:var(--ink)}
-.dp-time{flex:1;min-height:0;display:flex;flex-direction:column}
-.dp-row{flex:1;min-height:0;display:flex;align-items:stretch;gap:.5em;border-top:1px solid var(--line);cursor:text;user-select:none}
-.dp-row:last-child{border-bottom:1px solid var(--line)}
-.dp-row>span{flex:0 0 1.6em;display:flex;flex-direction:column}
-.dp-row>span i{flex:1;display:flex;align-items:center;justify-content:flex-end;font-style:normal;font-size:.7em;color:var(--muted)}
-.dp-row>span i.now{color:var(--accent);font-weight:700}
-.dp-in{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:.82em;padding:0;outline:none;user-select:text}
-textarea.dp-in{resize:none;padding:.35em 0;line-height:1.35}
-.dp-row.multi{background:color-mix(in srgb, var(--accent) 9%, transparent);box-shadow:inset 3px 0 0 var(--accent)}
-.dp-row.multi>span{flex-basis:calc(1.6em - 3px)}
-.dp-row.pick{background:color-mix(in srgb, var(--accent) 22%, transparent)}
-.dp-in:focus{background:var(--hover)}
+.dp-time{position:relative;flex:1;min-height:0;user-select:none}
+.dp-hour{position:absolute;left:0;right:0;border-top:1px solid var(--line);cursor:cell}
+.dp-hour:last-of-type{border-bottom:1px solid var(--line)}
+.dp-hour span{position:absolute;left:0;top:.15em;font-size:.7em;color:var(--muted);width:2.4em}
+.dp-blk{position:absolute;border-radius:6px;padding:.2em .4em;overflow:hidden;cursor:pointer;background:color-mix(in srgb, var(--c) 32%, transparent);border-left:3px solid var(--c);line-height:1.25}
+.dp-blk.plain{background:transparent;border:1px dashed var(--accent);border-left-width:3px}
+.dp-blk b{display:block;font-size:.78em;font-weight:600;white-space:pre-wrap;overflow:hidden;word-break:break-all}
+.dp-blk span{display:block;font-size:.68em;color:var(--muted)}
+.dp-blk.past{opacity:.5}
+.dp-blk.past b{text-decoration:line-through}
+.dp-blk.memo{--c:var(--muted);background:color-mix(in srgb, var(--paper) 94%, transparent);border:1px solid var(--line);border-left:3px solid var(--muted)}
+.dp-blk.memo b{font-weight:500;padding-right:1em}
+.dp-blk.editing{display:flex;flex-direction:column;cursor:text;border-color:var(--accent);border-left-color:var(--accent)}
+.dp-in{flex:1;min-height:1.2em;width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:.78em;padding:0;outline:none;resize:none;line-height:1.3;user-select:text}
+.dp-x{position:absolute;top:1px;right:2px;border:0;background:transparent;color:var(--muted);font-size:.85em;line-height:1;width:1.2em;height:1.2em;border-radius:50%;cursor:pointer;padding:0;opacity:.55}
+.dp-x:hover{opacity:1;background:var(--hover);color:var(--ink)}
+.dp-ghost{position:absolute;left:2.2em;right:0;border-radius:6px;background:color-mix(in srgb, var(--accent) 22%, transparent);border:1px dashed var(--accent);font-size:.68em;color:var(--accent);padding:.2em .4em;pointer-events:none}
+.dp-now{position:absolute;left:2em;right:0;border-top:2px solid var(--accent);pointer-events:none}
+.dp-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .dcell.psel{box-shadow:inset 0 0 0 1.5px var(--muted)}
 /* desk routine badge */
@@ -1152,7 +1159,6 @@ function viewDesk(){
 
 /* ---------- 바탕화면 데일리 플래너: 날짜 + 시간대별 계획 ---------- */
 function deskPlannerOn(){ const v = (S.items.get("settings") || {}).deskPlanner; if (v !== undefined) return !!v; try { return localStorage.getItem("planner-desk-planner") === "1"; } catch(_) { return false; } }
-const PH0 = 6, PH1 = 25; // 6시 ~ 24시 칸
 function planBlocks(ds){
   const it = S.items.get("plan_" + ds) || {};
   if (it.b) return it.b.map(x => ({...x}));
@@ -1161,73 +1167,81 @@ function planBlocks(ds){
 function deskPlanW(){ const v = (S.items.get("settings") || {}).deskPlanW; if (v) return v; try { return +localStorage.getItem("planner-desk-planw") || 24; } catch(_) { return 24; } }
 function dailyPlanner(){
   const ds = S.pday || S.today, d = parse(ds);
-  const blocks = planBlocks(ds), nowH = new Date().getHours();
-  let rows = "";
-  for (let h = PH0; h < PH1; ) {
-    const bk = blocks.find(x => x.s === h);
-    const e = bk ? Math.min(bk.e, PH1) : h + 1, n = e - h;
-    const nums = Array.from({length: n}, (_, i) => `<i class="${ds === S.today && h + i === nowH ? "now" : ""}">${h + i}</i>`).join("");
-    const val = esc(bk ? bk.t : "");
-    rows += `<label class="dp-row ${n > 1 ? "multi" : ""}" style="flex:${n}" data-s="${h}" data-e="${e}"><span>${nums}</span>${n > 1
-      ? `<textarea class="dp-in" data-plan="${h}" data-e="${e}" data-date="${ds}" spellcheck="false">${val}</textarea>`
-      : `<input class="dp-in" data-plan="${h}" data-e="${e}" data-date="${ds}" value="${val}" autocomplete="off" spellcheck="false">`}</label>`;
-    h = e;
-  }
+  const evs = eventsOn(ds), cls = classesOn(ds), memos = planBlocks(ds);
+  const pn = S.pnew && S.pnew.ds === ds ? S.pnew : null;
+  const items = [
+    ...cls.map(c => ({t:"c", id:c.id, title:c.name, s:toMin(c.start), e:toMin(c.end), color:c.color, past:classPast(c)})),
+    ...evs.filter(e => e.time && (!e.endDate || e.endDate === e.date || e.date === ds)).map(e => ({t:"e", id:e.id, title:e.title, s:toMin(e.time), e:e.endTime ? toMin(e.endTime) : toMin(e.time) + 60, color:e.color, past:eventPast(e)})),
+    ...memos.map(m => ({t:"m", ms:m.s, me:m.e, title:m.t, s:m.s * 60, e:m.e * 60, edit:S.pedit === m.s && S.peditDs === ds})),
+    ...(pn ? [{t:"m", ms:pn.s, me:pn.e, title:"", s:pn.s * 60, e:pn.e * 60, edit:true, isNew:true}] : [])];
+  let h0 = 6, h1 = 24;
+  for (const x of items) { h0 = Math.min(h0, Math.floor(x.s / 60)); h1 = Math.max(h1, Math.ceil(Math.max(x.e, x.s + 30) / 60)); }
+  h1 = Math.min(h1, 24); const span = (h1 - h0) * 60;
+  const pct = m => ((m - h0 * 60) / span * 100).toFixed(3);
+  items.sort((a, b) => a.s - b.s || b.e - a.e);
+  const lanes = []; for (const x of items) { let i = lanes.findIndex(end => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = Math.max(x.e, x.s + 15); x.lane = i; }
+  const nL = Math.max(1, lanes.length);
+  const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  const pos = x => `top:${pct(Math.max(x.s, h0*60))}%;height:calc(${(Math.max(20, x.e - x.s) / span * 100).toFixed(3)}% - 2px);left:calc(2.2em + ${(x.lane / nL * 100).toFixed(2)}% - ${(x.lane / nL * 2.2).toFixed(2)}em);width:calc(${(100 / nL).toFixed(2)}% - ${(2.2 / nL).toFixed(2)}em - 2px)`;
+  const blk = x => x.t === "m"
+    ? `<div class="dp-blk memo ${x.edit ? "editing" : ""}" ${x.edit ? "" : `data-act="pedit" data-s="${x.ms}"`} style="${pos(x)}">
+        ${x.isNew ? "" : `<button class="dp-x" data-act="pdel" data-s="${x.ms}" title="삭제" aria-label="삭제">×</button>`}
+        ${x.edit ? `<textarea class="dp-in" data-plan="${x.ms}" data-e="${x.me}" data-date="${ds}" ${x.isNew ? 'data-new="1"' : ""} placeholder="메모" spellcheck="false">${esc(x.title)}</textarea>`
+                 : `<b>${esc(x.title)}</b>`}<span>${x.ms}:00–${x.me}:00</span></div>`
+    : `<div class="dp-blk ${x.past ? "past" : ""} ${plain(x.color)}" data-act="${x.t === "c" ? "editCourse" : "editEvent"}" data-id="${x.id}" style="${pos(x)};--c:${esc(bgOf(x.color))}">
+        <b>${esc(x.title)}</b><span>${toHM(x.s)}–${toHM(Math.min(x.e, 1439))}</span></div>`;
   return `<div class="dp-split" title="드래그해서 너비 조절"></div><aside class="dplan" style="flex-basis:${deskPlanW()}%">
     <div class="dp-date"><button class="dp-nav" data-act="pdayPrev" aria-label="전날">‹</button>
       <div class="dp-d"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
       <button class="dp-nav" data-act="pdayNext" aria-label="다음날">›</button></div>
-    <div class="dp-time">${rows}</div>
+    <div class="dp-time" data-h0="${h0}" data-h1="${h1}" data-date="${ds}">
+      ${Array.from({length: h1 - h0}, (_, i) => `<div class="dp-hour" style="top:${pct((h0+i)*60)}%;height:${(100/(h1-h0)).toFixed(3)}%"><span>${h0 + i}</span></div>`).join("")}
+      ${items.map(blk).join("")}
+      <div class="dp-ghost" hidden></div>
+      ${ds === S.today && nowM >= h0*60 && nowM < h1*60 ? `<div class="dp-now" style="top:${pct(nowM)}%"></div>` : ""}
+    </div>
   </aside>`;
 }
 function putPlan(ds, blocks){
-  blocks = blocks.filter(x => x.t || x.e - x.s > 1).map(({s, e, t}) => ({s, e, t: t || ""})).sort((a, b) => a.s - b.s);
-  save("plan_" + ds, {kind:"plan", date:ds, b:blocks});
+  save("plan_" + ds, {kind:"plan", date:ds, b:blocks.filter(x => x.t).map(({s, e, t}) => ({s, e, t})).sort((a, b) => a.s - b.s)});
 }
-function savePlan(el){
+function commitPlan(el){
   const ds = el.dataset.date, s0 = +el.dataset.plan, e0 = +el.dataset.e, v = el.value.trim();
-  const bl = planBlocks(ds), cur = bl.find(x => x.s === s0);
-  if ((cur ? cur.t : "") === v) { if (!v && cur) putPlan(ds, bl.filter(x => x !== cur)); return; }
-  if (cur) { if (v) cur.t = v; else bl.splice(bl.indexOf(cur), 1); } // 비우면 묶음도 풀림
-  else if (v) bl.push({s:s0, e:e0, t:v});
+  const cancel = el.dataset.cancel === "1", isNew = el.dataset.new === "1";
+  S.pnew = null; S.pedit = null;
+  if (cancel) { render(); return; }
+  const bl = planBlocks(ds);
+  if (isNew) { if (v) bl.push({s:s0, e:e0, t:v}); else { render(); return; } }
+  else { const cur = bl.find(x => x.s === s0); if (!cur) { render(); return; } if (cur.t === v) { render(); return; } if (v) cur.t = v; else bl.splice(bl.indexOf(cur), 1); }
   putPlan(ds, bl);
 }
-function mergePlan(ds, s0, e0){
-  const bl = planBlocks(ds), over = bl.filter(x => x.s < e0 && x.e > s0);
-  const s = Math.min(s0, ...over.map(x => x.s)), e = Math.max(e0, ...over.map(x => x.e));
-  const t = over.map(x => x.t).filter(Boolean).join("\n");
-  putPlan(ds, [...bl.filter(x => !over.includes(x)), {s, e, t, keep:true}]);
-  const el = document.querySelector(`.dp-in[data-date="${ds}"][data-plan="${s}"]`);
-  if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
-}
-document.addEventListener("change", e => { if (e.target.matches && e.target.matches(".dp-in")) savePlan(e.target); });
-document.addEventListener("focusout", e => { if (e.target.matches && e.target.matches(".dp-in") && !e.target.value.trim() && +e.target.dataset.e - +e.target.dataset.plan > 1) savePlan(e.target); });
+function focusPlanEditor(){ const el = document.querySelector(".dp-blk.editing .dp-in"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+document.addEventListener("focusout", e => { if (!S.rendering && e.target.matches && e.target.matches(".dp-in")) commitPlan(e.target); });
 document.addEventListener("keydown", e => {
   if (!e.target.matches || !e.target.matches(".dp-in") || e.isComposing) return;
-  const ta = e.target.tagName === "TEXTAREA";
-  if ((e.key === "Enter" && !e.shiftKey) || (!ta && (e.key === "ArrowDown" || e.key === "ArrowUp"))) {
-    e.preventDefault();
-    const all = [...document.querySelectorAll(".dp-in")], i = all.indexOf(e.target);
-    const nx = all[i + (e.key === "ArrowUp" ? -1 : 1)], key = nx && nx.dataset.plan;
-    savePlan(e.target); const n2 = key && document.querySelector(`.dp-in[data-plan="${key}"]`);
-    if (n2) n2.focus(); else e.target.blur();
-  }
-  if (e.key === "Escape") e.target.blur();
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.target.blur(); }
+  if (e.key === "Escape") { e.target.dataset.cancel = "1"; e.target.blur(); }
 });
-// 시간 칸 여러 개 드래그 → 묶어서 n시간 메모 / 가운데 선 드래그 → 너비 조절
+// 빈 시간대 드래그(또는 클릭) → 새 메모 / 가운데 선 드래그 → 너비 조절
 (() => {
   let drag = null;
-  const rowAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest(".dp-row"); };
-  const paint = (a, b) => document.querySelectorAll(".dp-row").forEach(r => r.classList.toggle("pick", +r.dataset.s < b && +r.dataset.e > a));
+  const hourAt = (tm, y) => { const r = tm.getBoundingClientRect(), h0 = +tm.dataset.h0, h1 = +tm.dataset.h1; return Math.min(h1 - 1, Math.max(h0, h0 + Math.floor((y - r.top) / r.height * (h1 - h0)))); };
   document.addEventListener("mousedown", e => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !e.target.closest) return;
     if (e.target.closest(".dp-split")) {
       const body = e.target.closest(".desk-body"), pl = body.querySelector(".dplan");
       drag = {split:true, body, pl, w:deskPlanW()}; document.body.classList.add("dp-resizing"); e.preventDefault(); return;
     }
-    const r = e.target.closest(".dp-row"); if (!r) return;
-    drag = {row:r, s:+r.dataset.s, e:+r.dataset.e, ds:r.querySelector(".dp-in").dataset.date, moved:false};
+    const tm = e.target.closest(".dp-time"); if (!tm || e.target.closest(".dp-blk")) return;
+    if (document.activeElement && document.activeElement.matches(".dp-in")) return; // 편집 중이면 먼저 저장만
+    e.preventDefault();
+    const h = hourAt(tm, e.clientY); drag = {tm, a:h, b:h, ds:tm.dataset.date};
+    paint();
   });
+  const paint = () => {
+    const g = drag.tm.querySelector(".dp-ghost"), h0 = +drag.tm.dataset.h0, h1 = +drag.tm.dataset.h1, s = Math.min(drag.a, drag.b), e = Math.max(drag.a, drag.b) + 1;
+    g.hidden = false; g.style.top = ((s - h0) / (h1 - h0) * 100) + "%"; g.style.height = ((e - s) / (h1 - h0) * 100) + "%"; g.textContent = `${s}:00–${e}:00`;
+  };
   document.addEventListener("mousemove", e => {
     if (!drag) return;
     if (drag.split) {
@@ -1235,18 +1249,13 @@ document.addEventListener("keydown", e => {
       drag.w = Math.round(Math.min(55, Math.max(14, (rc.right - e.clientX) / rc.width * 100)));
       drag.pl.style.flexBasis = drag.w + "%"; return;
     }
-    const r = rowAt(e.clientX, e.clientY);
-    if (!r || r === drag.row && !drag.moved) return;
-    if (!drag.moved) { drag.moved = true; document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
-    window.getSelection().removeAllRanges(); e.preventDefault();
-    drag.a = Math.min(drag.s, +r.dataset.s); drag.b = Math.max(drag.e, +r.dataset.e); paint(drag.a, drag.b);
+    drag.b = hourAt(drag.tm, e.clientY); paint();
   });
   document.addEventListener("mouseup", () => {
     const d = drag; drag = null; if (!d) return;
     if (d.split) { document.body.classList.remove("dp-resizing"); try { localStorage.setItem("planner-desk-planw", d.w); } catch(_){} if (S.col) saveSettings({deskPlanW:d.w}); else { const c = S.items.get("settings") || {}; S.items.set("settings", {...c, kind:"settings", deskPlanW:d.w}); } return; }
-    if (!d.moved) return;
-    paint(0, 0);
-    if (d.b - d.a > 1) setTimeout(() => mergePlan(d.ds, d.a, d.b));
+    S.pnew = {ds:d.ds, s:Math.min(d.a, d.b), e:Math.max(d.a, d.b) + 1}; S.pedit = null;
+    render(); focusPlanEditor();
   });
 })();
 
@@ -1625,7 +1634,7 @@ function render(){
   if (S.gate) { view.innerHTML = S.gate; return; }
   if (S.desk) {
     const ae = document.activeElement, pin = ae && ae.classList && ae.classList.contains("dp-in") ? [ae.dataset.date, ae.dataset.plan, ae.value, ae.selectionStart, ae.selectionEnd] : null;
-    view.innerHTML = viewDesk();
+    S.rendering = true; view.innerHTML = viewDesk(); S.rendering = false;
     if (pin) { const el = view.querySelector(`.dp-in[data-date="${pin[0]}"][data-plan="${pin[1]}"]`); if (el) { el.value = pin[2]; el.focus(); el.setSelectionRange(pin[3], pin[4]); } }
     return;
   }
@@ -1883,6 +1892,8 @@ document.getElementById("view").addEventListener("click", e => {
     }
     case "deskDay": if (deskPlannerOn()) { S.pday = ds; render(); } else eventModal(null, ds); break;
     case "deskPlanner": { const v = !deskPlannerOn(); try { localStorage.setItem("planner-desk-planner", v ? "1" : "0"); } catch(_){} if (S.col) saveSettings({deskPlanner: v}); else render(); break; }
+    case "pedit": S.pedit = +el.dataset.s; S.peditDs = S.pday || S.today; S.pnew = null; render(); focusPlanEditor(); break;
+    case "pdel": { const ds = S.pday || S.today; putPlan(ds, planBlocks(ds).filter(x => x.s !== +el.dataset.s)); break; }
     case "pdayPrev": S.pday = ymd(addDays(parse(S.pday || S.today), -1)); render(); break;
     case "pdayNext": S.pday = ymd(addDays(parse(S.pday || S.today), 1)); render(); break;
     case "deskRoutine": deskRoutineModal(ds); break;
