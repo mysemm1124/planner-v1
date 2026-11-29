@@ -1909,7 +1909,7 @@ document.getElementById("view").addEventListener("click", e => {
       if (S.weekAdd) { const inp = document.querySelector(`[data-keep="task-${ds}"]`); if (inp) inp.focus(); }
       break;
     }
-    case "deskDay": if (deskPlannerOn()) { S.pday = ds; render(); } else eventModal(null, ds); break;
+    case "deskDay": if (deskPlannerOn() && S.pday !== ds) { S.pday = ds; render(); } eventModal(null, ds); break;
     case "deskPlanner": { const v = !deskPlannerOn(); try { localStorage.setItem("planner-desk-planner", v ? "1" : "0"); } catch(_){} if (S.col) saveSettings({deskPlanner: v}); else render(); break; }
     case "pedit": S.pedit = el.dataset.mid; S.peditDs = S.pday || S.today; S.pnew = null; render(); focusPlanEditor(); break;
     case "pdel": { const ds = S.pday || S.today; putPlan(ds, planBlocks(ds).filter(x => x.id !== el.dataset.mid)); break; }
