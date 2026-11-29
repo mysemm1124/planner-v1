@@ -237,7 +237,6 @@ body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .dp-now{position:absolute;left:2em;right:0;border-top:2px solid var(--accent);pointer-events:none}
 .dp-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-.dcell.psel{box-shadow:inset 0 0 0 1.5px var(--muted)}
 /* desk routine badge */
 .dcell .n{display:flex;align-items:center;gap:.4em}
 .rt{display:inline-flex;align-items:center;gap:.2em;color:var(--muted);font-size:.85em;font-weight:500;padding:.05em .3em;border-radius:999px;cursor:pointer}
@@ -1151,7 +1150,7 @@ function viewDesk(){
     const evs = eventsOn(ds), ts = tasksOn(ds);
     const lines = evs.map(e => `<div class="dline ${eventPast(e) ? "past" : ""}" data-act="editEvent" data-id="${e.id}"><i class="${plain(e.color)}" style="background:${esc(bgOf(e.color))}"></i><span>${e.time ? esc(e.time) + " " : ""}${esc(e.title)}</span></div>`).join("")
       + ts.map(t => `<div class="dline dtask ${t.done ? "done" : ""}" data-act="editTask" data-id="${t.id}"><b data-act="toggleTask" data-id="${t.id}" title="체크">${t.done ? "☑" : "☐"}</b><span>${esc(t.title)}</span></div>`).join("");
-    cells += `<div class="dcell ${d.getMonth() !== mo ? "out" : ""} ${dow===0?"sun":dow===6?"sat":""} ${ds===S.today?"is-today":""} ${deskPlannerOn() && ds===(S.pday||S.today) && ds!==S.today ? "psel" : ""}" data-act="deskDay" data-date="${ds}">
+    cells += `<div class="dcell ${d.getMonth() !== mo ? "out" : ""} ${dow===0?"sun":dow===6?"sat":""} ${ds===S.today?"is-today":""}" data-act="deskDay" data-date="${ds}">
       <div class="n">${d.getDate() === 1 ? (d.getMonth()+1) + "월 " : ""}${d.getDate()}${routineBadge(ds)}</div>${lines}</div>`;
   }
   const head = ["월","화","수","목","금","토","일"].map((w,i) => `<div class="${i===6?"sun":i===5?"sat":""}">${w}요일</div>`).join("");
