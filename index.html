@@ -198,6 +198,30 @@ body.desk .desk .btn:hover{background:var(--hover)}
 /* desk: popups without tinting the whole screen */
 body.desk .overlay{background:transparent}
 body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
+/* desk daily planner */
+.desk-body{flex:1;min-height:0;display:flex;gap:1.1em}
+.desk-cal{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.dplan{flex:0 0 clamp(200px,22%,320px);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);padding-right:1em}
+.dp-date{display:flex;align-items:center;gap:.4em;padding:.15em 0 .5em}
+.dp-d{flex:1;text-align:center;line-height:1.2}
+.dp-d b{display:block;font-size:1.05em}
+.dp-d span{font-size:.75em;color:var(--muted)}
+.dp-nav{border:0;background:transparent;color:var(--muted);font-size:1.2em;width:1.6em;height:1.6em;border-radius:50%;cursor:pointer}
+.dp-nav:hover{background:var(--hover);color:var(--ink)}
+.dp-time{position:relative;flex:1;min-height:0}
+.dp-hour{position:absolute;left:0;right:0;border-top:1px solid var(--line);cursor:pointer}
+.dp-hour:hover{background:var(--hover)}
+.dp-hour span{position:absolute;left:0;top:.1em;font-size:.7em;color:var(--muted);width:2.6em}
+.dp-blk{position:absolute;border-radius:6px;padding:.2em .4em;overflow:hidden;cursor:pointer;background:color-mix(in srgb, var(--c) 32%, transparent);border-left:3px solid var(--c);line-height:1.25}
+.dp-blk.plain{background:transparent;border:1px dashed var(--accent);border-left-width:3px}
+.dp-blk b{display:block;font-size:.78em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-blk span{display:block;font-size:.68em;color:var(--muted)}
+.dp-blk.past{opacity:.5}
+.dp-blk.past b{text-decoration:line-through}
+.dp-now{position:absolute;left:2em;right:0;border-top:2px solid var(--accent);pointer-events:none}
+.dp-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.dcell.psel{box-shadow:inset 0 0 0 1.5px var(--muted)}
 /* desk routine badge */
 .dcell .n{display:flex;align-items:center;gap:.4em}
 .rt{display:inline-flex;align-items:center;gap:.2em;color:var(--muted);font-size:.85em;font-weight:500;padding:.05em .3em;border-radius:999px;cursor:pointer}
@@ -1111,15 +1135,45 @@ function viewDesk(){
     const evs = eventsOn(ds), ts = tasksOn(ds);
     const lines = evs.map(e => `<div class="dline ${eventPast(e) ? "past" : ""}" data-act="editEvent" data-id="${e.id}"><i class="${plain(e.color)}" style="background:${esc(bgOf(e.color))}"></i><span>${e.time ? esc(e.time) + " " : ""}${esc(e.title)}</span></div>`).join("")
       + ts.map(t => `<div class="dline dtask ${t.done ? "done" : ""}" data-act="editTask" data-id="${t.id}"><b data-act="toggleTask" data-id="${t.id}" title="체크">${t.done ? "☑" : "☐"}</b><span>${esc(t.title)}</span></div>`).join("");
-    cells += `<div class="dcell ${d.getMonth() !== mo ? "out" : ""} ${dow===0?"sun":dow===6?"sat":""} ${ds===S.today?"is-today":""}" data-act="deskDay" data-date="${ds}">
+    cells += `<div class="dcell ${d.getMonth() !== mo ? "out" : ""} ${dow===0?"sun":dow===6?"sat":""} ${ds===S.today?"is-today":""} ${deskPlannerOn() && ds===(S.pday||S.today) && ds!==S.today ? "psel" : ""}" data-act="deskDay" data-date="${ds}">
       <div class="n">${d.getDate() === 1 ? (d.getMonth()+1) + "월 " : ""}${d.getDate()}${routineBadge(ds)}</div>${lines}</div>`;
   }
   const head = ["월","화","수","목","금","토","일"].map((w,i) => `<div class="${i===6?"sun":i===5?"sat":""}">${w}요일</div>`).join("");
   return `<div class="desk">
     <div class="desk-top"><h2>${y}년 ${mo+1}월</h2>
       <button class="btn icon" data-act="monthPrev">‹</button><button class="btn icon" data-act="monthNext">›</button><button class="btn" data-act="monthToday">오늘</button>
-      <span class="spacer"></span><button class="btn" data-act="deskSize" title="배경화면 설정" aria-label="배경화면 설정">⚙</button></div>
-    <div class="desk-head">${head}</div><div class="desk-grid">${cells}</div></div>`;
+      <span class="spacer"></span><button class="btn ${deskPlannerOn() ? "on" : ""}" data-act="deskPlanner" title="데일리 플래너 보이기/숨기기">데일리</button><button class="btn" data-act="deskSize" title="배경화면 설정" aria-label="배경화면 설정">⚙</button></div>
+    <div class="desk-body">${deskPlannerOn() ? dailyPlanner() : ""}<div class="desk-cal"><div class="desk-head">${head}</div><div class="desk-grid">${cells}</div></div></div></div>`;
+}
+
+/* ---------- 바탕화면 데일리 플래너: 날짜 + 시간대별 계획 ---------- */
+function deskPlannerOn(){ const v = (S.items.get("settings") || {}).deskPlanner; if (v !== undefined) return !!v; try { return localStorage.getItem("planner-desk-planner") === "1"; } catch(_) { return false; } }
+function dailyPlanner(){
+  const ds = S.pday || S.today, d = parse(ds);
+  const evs = eventsOn(ds), cls = classesOn(ds);
+  const timed = [...cls.map(c => ({t:"c", id:c.id, title:c.name, s:toMin(c.start), e:toMin(c.end), color:c.color, past:classPast(c)})),
+    ...evs.filter(e => e.time && (!e.endDate || e.endDate === e.date || e.date === ds)).map(e => ({t:"e", id:e.id, title:e.title, s:toMin(e.time), e:e.endTime ? toMin(e.endTime) : toMin(e.time) + 60, color:e.color, past:eventPast(e)}))];
+  let h0 = 7, h1 = 24;
+  for (const x of timed) { h0 = Math.min(h0, Math.floor(x.s / 60)); h1 = Math.max(h1, Math.ceil(Math.max(x.e, x.s + 30) / 60)); }
+  h1 = Math.min(h1, 24); const span = (h1 - h0) * 60;
+  const pct = m => ((m - h0 * 60) / span * 100).toFixed(3);
+  timed.sort((a, b) => a.s - b.s);
+  // 겹치는 일정은 나란히
+  const lanes = []; for (const x of timed) { let i = lanes.findIndex(end => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = Math.max(x.e, x.s + 15); x.lane = i; }
+  const nL = Math.max(1, lanes.length);
+  const hours = Array.from({length: h1 - h0}, (_, i) => h0 + i);
+  const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  return `<aside class="dplan">
+    <div class="dp-date"><button class="dp-nav" data-act="pdayPrev" aria-label="전날">‹</button>
+      <div class="dp-d"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
+      <button class="dp-nav" data-act="pdayNext" aria-label="다음날">›</button></div>
+    <div class="dp-time">
+      ${hours.map((h, i) => `<div class="dp-hour" data-act="pdayAdd" data-time="${pad(h)}:00" style="top:${pct(h*60)}%;height:${(100/(h1-h0)).toFixed(3)}%"><span>${h}</span></div>`).join("")}
+      ${timed.map(x => `<div class="dp-blk ${x.past ? "past" : ""} ${plain(x.color)}" data-act="${x.t === "c" ? "editCourse" : "editEvent"}" data-id="${x.id}" style="top:${pct(Math.max(x.s, h0*60))}%;height:calc(${(Math.max(20, x.e - x.s) / span * 100).toFixed(3)}% - 2px);left:calc(2.2em + ${(x.lane / nL * 100).toFixed(2)}% - ${(x.lane / nL * 2.2).toFixed(2)}em);width:calc(${(100 / nL).toFixed(2)}% - ${(2.2 / nL).toFixed(2)}em - 2px);--c:${esc(bgOf(x.color))}">
+        <b>${esc(x.title)}</b><span>${toHM(x.s)}–${toHM(Math.min(x.e, 1439))}</span></div>`).join("")}
+      ${ds === S.today && nowM >= h0*60 && nowM < h1*60 ? `<div class="dp-now" style="top:${pct(nowM)}%"></div>` : ""}
+    </div>
+  </aside>`;
 }
 
 /* ---------- 월간 날짜 패널: 좌우 스와이프로 하루씩 이동 ---------- */
@@ -1602,7 +1656,7 @@ function wireColors(f){
   });
 }
 
-function eventModal(id, date){
+function eventModal(id, date, presetTime){
   const e = id ? {id, ...S.items.get(id)} : {title:"", date, endDate:"", time:"", endTime:"", color:COLORS[0], memo:""};
   const f = openModal(id ? "일정 수정" : "새 일정", `
     <div class="field"><label>제목</label><input name="title" value="${esc(e.title)}" placeholder="예: 촬영 회의" required></div>
@@ -1624,6 +1678,7 @@ function eventModal(id, date){
     },
     id ? () => removeItem(id) : null);
   wireColors(f);
+  if (!id && presetTime) { f.time.value = presetTime; f.endTime.value = toHM(Math.min(toMin(presetTime) + 60, 1439)); }
   if (!id) flipTitle("새 일정", "할 일", () => newTaskModal(f.date.value || date, f.title.value));
 }
 
@@ -1747,7 +1802,11 @@ document.getElementById("view").addEventListener("click", e => {
       if (S.weekAdd) { const inp = document.querySelector(`[data-keep="task-${ds}"]`); if (inp) inp.focus(); }
       break;
     }
-    case "deskDay": eventModal(null, ds); break;
+    case "deskDay": if (deskPlannerOn()) { S.pday = ds; render(); } else eventModal(null, ds); break;
+    case "deskPlanner": { const v = !deskPlannerOn(); try { localStorage.setItem("planner-desk-planner", v ? "1" : "0"); } catch(_){} if (S.col) saveSettings({deskPlanner: v}); else render(); break; }
+    case "pdayPrev": S.pday = ymd(addDays(parse(S.pday || S.today), -1)); render(); break;
+    case "pdayNext": S.pday = ymd(addDays(parse(S.pday || S.today), 1)); render(); break;
+    case "pdayAdd": eventModal(null, S.pday || S.today, el.dataset.time); break;
     case "deskRoutine": deskRoutineModal(ds); break;
     case "deskSize": deskSizeModal(); break;
     case "ttAdd": courseModal(null); break;
