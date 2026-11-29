@@ -232,7 +232,8 @@ body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .dp-in{flex:1;min-height:1.2em;width:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:.78em;padding:0;outline:none;resize:none;line-height:1.3;user-select:text}
 .dp-x{position:absolute;top:1px;right:2px;border:0;background:transparent;color:var(--muted);font-size:.85em;line-height:1;width:1.2em;height:1.2em;border-radius:50%;cursor:pointer;padding:0;opacity:.55}
 .dp-x:hover{opacity:1;background:var(--hover);color:var(--ink)}
-.dp-ghost{position:absolute;left:2.2em;right:0;border-radius:6px;background:color-mix(in srgb, var(--accent) 22%, transparent);border:1px dashed var(--accent);font-size:.68em;color:var(--accent);padding:.2em .4em;pointer-events:none}
+.dp-ghost{position:absolute;left:2.2em;width:calc(100% - 2.2em - 2px);box-sizing:border-box;border-radius:6px;background:color-mix(in srgb, var(--accent) 22%, transparent);border:1px dashed var(--accent);color:var(--accent);padding:.2em .4em;pointer-events:none;line-height:1.25}
+.dp-ghost span{font-size:.68em}
 .dp-now{position:absolute;left:2em;right:0;border-top:2px solid var(--accent);pointer-events:none}
 .dp-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -1252,7 +1253,7 @@ document.addEventListener("keydown", e => {
   });
   const paint = () => {
     const g = drag.tm.querySelector(".dp-ghost"), h0 = +drag.tm.dataset.h0, h1 = +drag.tm.dataset.h1, s = Math.min(drag.a, drag.b), e = Math.max(drag.a, drag.b) + 1;
-    g.hidden = false; g.style.top = ((s - h0) / (h1 - h0) * 100) + "%"; g.style.height = ((e - s) / (h1 - h0) * 100) + "%"; g.textContent = `${s}:00–${e}:00`;
+    g.hidden = false; g.style.top = ((s - h0) / (h1 - h0) * 100) + "%"; g.style.height = `calc(${(e - s) / (h1 - h0) * 100}% - 2px)`; g.innerHTML = `<span>${s}:00–${e}:00</span>`;
   };
   document.addEventListener("mousemove", e => {
     if (!drag) return;
