@@ -1165,8 +1165,8 @@ function viewDesk(){
 function deskPlannerOn(){ const v = (S.items.get("settings") || {}).deskPlanner; if (v !== undefined) return !!v; try { return localStorage.getItem("planner-desk-planner") === "1"; } catch(_) { return false; } }
 function planBlocks(ds){
   const it = S.items.get("plan_" + ds) || {};
-  if (it.b) return it.b.map(x => ({...x}));
-  return Object.entries(it.h || {}).map(([h, t]) => ({s:+h, e:+h + 1, t})); // 예전 형식
+  if (it.b) return it.b.map((x, i) => ({...x, id: x.id || `m${i}_${x.s}`}));
+  return Object.entries(it.h || {}).map(([h, t]) => ({s:+h, e:+h + 1, t, id:`h${h}`})); // 예전 형식
 }
 function deskPlanW(){ const v = (S.items.get("settings") || {}).deskPlanW; if (v) return v; try { return +localStorage.getItem("planner-desk-planw") || 24; } catch(_) { return 24; } }
 function dailyPlanner(){
@@ -1176,7 +1176,7 @@ function dailyPlanner(){
   const items = [
     ...cls.map(c => ({t:"c", id:c.id, title:c.name, s:toMin(c.start), e:toMin(c.end), color:c.color, past:classPast(c)})),
     ...evs.filter(e => e.time && (!e.endDate || e.endDate === e.date || e.date === ds)).map(e => ({t:"e", id:e.id, title:e.title, s:toMin(e.time), e:e.endTime ? toMin(e.endTime) : toMin(e.time) + 60, color:e.color, past:eventPast(e)})),
-    ...memos.map(m => ({t:"m", ms:m.s, me:m.e, title:m.t, s:m.s * 60, e:m.e * 60, edit:S.pedit === m.s && S.peditDs === ds})),
+    ...memos.map(m => ({t:"m", ms:m.s, me:m.e, title:m.t, s:m.s * 60, e:m.e * 60, mid:m.id, edit:S.pedit === m.id && S.peditDs === ds})),
     ...(pn ? [{t:"m", ms:pn.s, me:pn.e, title:"", s:pn.s * 60, e:pn.e * 60, edit:true, isNew:true}] : [])];
   let h0 = 6, h1 = 24;
   for (const x of items) { h0 = Math.min(h0, Math.floor(x.s / 60)); h1 = Math.max(h1, Math.ceil(Math.max(x.e, x.s + 30) / 60)); }
@@ -1196,9 +1196,9 @@ function dailyPlanner(){
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   const pos = x => `top:${pct(Math.max(x.s, h0*60))}%;height:calc(${(Math.max(20, x.e - x.s) / span * 100).toFixed(3)}% - 2px);left:calc(2.2em + ${(x.lane / x.nL * 100).toFixed(2)}% - ${(x.lane / x.nL * 2.2).toFixed(2)}em);width:calc(${(100 / x.nL).toFixed(2)}% - ${(2.2 / x.nL).toFixed(2)}em - 2px)`;
   const blk = x => x.t === "m"
-    ? `<div class="dp-blk memo ${x.edit ? "editing" : ""}" ${x.edit ? "" : `data-act="pedit" data-s="${x.ms}"`} style="${pos(x)}">
-        ${x.isNew ? "" : `<button class="dp-x" data-act="pdel" data-s="${x.ms}" title="삭제" aria-label="삭제">×</button>`}
-        ${x.edit ? `<textarea class="dp-in" data-plan="${x.ms}" data-e="${x.me}" data-date="${ds}" ${x.isNew ? 'data-new="1"' : ""} placeholder="메모" spellcheck="false">${esc(x.title)}</textarea>`
+    ? `<div class="dp-blk memo ${x.edit ? "editing" : ""}" ${x.edit ? "" : `data-act="pedit" data-mid="${esc(x.mid || "")}"`} style="${pos(x)}">
+        ${x.isNew ? "" : `<button class="dp-x" data-act="pdel" data-mid="${esc(x.mid || "")}" title="삭제" aria-label="삭제">×</button>`}
+        ${x.edit ? `<textarea class="dp-in" data-plan="${x.ms}" data-mid="${esc(x.mid || "")}" data-e="${x.me}" data-date="${ds}" ${x.isNew ? 'data-new="1"' : ""} placeholder="메모" spellcheck="false">${esc(x.title)}</textarea>`
                  : `<b>${esc(x.title)}</b>`}<span>${x.ms}:00–${x.me}:00</span></div>`
     : `<div class="dp-blk ${x.past ? "past" : ""} ${plain(x.color)}" data-act="${x.t === "c" ? "editCourse" : "editEvent"}" data-id="${x.id}" style="${pos(x)};--c:${esc(bgOf(x.color))}">
         <b>${esc(x.title)}</b><span>${toHM(x.s)}–${toHM(Math.min(x.e, 1439))}</span></div>`;
@@ -1214,8 +1214,9 @@ function dailyPlanner(){
     </div>
   </aside>`;
 }
+const newPlanId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function putPlan(ds, blocks){
-  save("plan_" + ds, {kind:"plan", date:ds, b:blocks.filter(x => x.t).map(({s, e, t}) => ({s, e, t})).sort((a, b) => a.s - b.s)});
+  save("plan_" + ds, {kind:"plan", date:ds, b:blocks.filter(x => x.t).map(({s, e, t, id}) => ({s, e, t, id: id || newPlanId()})).sort((a, b) => a.s - b.s)});
 }
 function commitPlan(el){
   const ds = el.dataset.date, s0 = +el.dataset.plan, e0 = +el.dataset.e, v = el.value.trim();
@@ -1223,8 +1224,8 @@ function commitPlan(el){
   S.pnew = null; S.pedit = null;
   if (cancel) { render(); return; }
   const bl = planBlocks(ds);
-  if (isNew) { if (v) bl.push({s:s0, e:e0, t:v}); else { render(); return; } }
-  else { const cur = bl.find(x => x.s === s0); if (!cur) { render(); return; } if (cur.t === v) { render(); return; } if (v) cur.t = v; else bl.splice(bl.indexOf(cur), 1); }
+  if (isNew) { if (v) bl.push({s:s0, e:e0, t:v, id:newPlanId()}); else { render(); return; } }
+  else { const cur = bl.find(x => x.id === el.dataset.mid); if (!cur) { render(); return; } if (cur.t === v) { render(); return; } if (v) cur.t = v; else bl.splice(bl.indexOf(cur), 1); }
   putPlan(ds, bl);
 }
 function focusPlanEditor(){ const el = document.querySelector(".dp-blk.editing .dp-in"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
@@ -1910,8 +1911,8 @@ document.getElementById("view").addEventListener("click", e => {
     }
     case "deskDay": if (deskPlannerOn()) { S.pday = ds; render(); } else eventModal(null, ds); break;
     case "deskPlanner": { const v = !deskPlannerOn(); try { localStorage.setItem("planner-desk-planner", v ? "1" : "0"); } catch(_){} if (S.col) saveSettings({deskPlanner: v}); else render(); break; }
-    case "pedit": S.pedit = +el.dataset.s; S.peditDs = S.pday || S.today; S.pnew = null; render(); focusPlanEditor(); break;
-    case "pdel": { const ds = S.pday || S.today; putPlan(ds, planBlocks(ds).filter(x => x.s !== +el.dataset.s)); break; }
+    case "pedit": S.pedit = el.dataset.mid; S.peditDs = S.pday || S.today; S.pnew = null; render(); focusPlanEditor(); break;
+    case "pdel": { const ds = S.pday || S.today; putPlan(ds, planBlocks(ds).filter(x => x.id !== el.dataset.mid)); break; }
     case "pdayPrev": S.pday = ymd(addDays(parse(S.pday || S.today), -1)); render(); break;
     case "pdayNext": S.pday = ymd(addDays(parse(S.pday || S.today), 1)); render(); break;
     case "deskRoutine": deskRoutineModal(ds); break;
