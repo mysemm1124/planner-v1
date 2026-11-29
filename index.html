@@ -201,25 +201,20 @@ body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
 /* desk daily planner */
 .desk-body{flex:1;min-height:0;display:flex;gap:1.1em}
 .desk-cal{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
-.dplan{flex:0 0 clamp(200px,22%,320px);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);padding-right:1em}
+.dplan{flex:0 0 clamp(200px,22%,320px);display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);padding-left:1em}
 .dp-date{display:flex;align-items:center;gap:.4em;padding:.15em 0 .5em}
 .dp-d{flex:1;text-align:center;line-height:1.2}
 .dp-d b{display:block;font-size:1.05em}
 .dp-d span{font-size:.75em;color:var(--muted)}
 .dp-nav{border:0;background:transparent;color:var(--muted);font-size:1.2em;width:1.6em;height:1.6em;border-radius:50%;cursor:pointer}
 .dp-nav:hover{background:var(--hover);color:var(--ink)}
-.dp-time{position:relative;flex:1;min-height:0}
-.dp-hour{position:absolute;left:0;right:0;border-top:1px solid var(--line);cursor:pointer}
-.dp-hour:hover{background:var(--hover)}
-.dp-hour span{position:absolute;left:0;top:.1em;font-size:.7em;color:var(--muted);width:2.6em}
-.dp-blk{position:absolute;border-radius:6px;padding:.2em .4em;overflow:hidden;cursor:pointer;background:color-mix(in srgb, var(--c) 32%, transparent);border-left:3px solid var(--c);line-height:1.25}
-.dp-blk.plain{background:transparent;border:1px dashed var(--accent);border-left-width:3px}
-.dp-blk b{display:block;font-size:.78em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dp-blk span{display:block;font-size:.68em;color:var(--muted)}
-.dp-blk.past{opacity:.5}
-.dp-blk.past b{text-decoration:line-through}
-.dp-now{position:absolute;left:2em;right:0;border-top:2px solid var(--accent);pointer-events:none}
-.dp-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.dp-time{flex:1;min-height:0;display:flex;flex-direction:column}
+.dp-row{flex:1;min-height:0;display:flex;align-items:center;gap:.5em;border-top:1px solid var(--line);cursor:text}
+.dp-row:last-child{border-bottom:1px solid var(--line)}
+.dp-row span{flex:0 0 1.6em;font-size:.7em;color:var(--muted);text-align:right}
+.dp-row.now span{color:var(--accent);font-weight:700}
+.dp-in{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;font-size:.82em;padding:0;outline:none}
+.dp-in:focus{background:var(--hover)}
 body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .dcell.psel{box-shadow:inset 0 0 0 1.5px var(--muted)}
 /* desk routine badge */
@@ -1143,38 +1138,44 @@ function viewDesk(){
     <div class="desk-top"><h2>${y}년 ${mo+1}월</h2>
       <button class="btn icon" data-act="monthPrev">‹</button><button class="btn icon" data-act="monthNext">›</button><button class="btn" data-act="monthToday">오늘</button>
       <span class="spacer"></span><button class="btn ${deskPlannerOn() ? "on" : ""}" data-act="deskPlanner" title="데일리 플래너 보이기/숨기기">데일리</button><button class="btn" data-act="deskSize" title="배경화면 설정" aria-label="배경화면 설정">⚙</button></div>
-    <div class="desk-body">${deskPlannerOn() ? dailyPlanner() : ""}<div class="desk-cal"><div class="desk-head">${head}</div><div class="desk-grid">${cells}</div></div></div></div>`;
+    <div class="desk-body"><div class="desk-cal"><div class="desk-head">${head}</div><div class="desk-grid">${cells}</div></div>${deskPlannerOn() ? dailyPlanner() : ""}</div></div>`;
 }
 
 /* ---------- 바탕화면 데일리 플래너: 날짜 + 시간대별 계획 ---------- */
 function deskPlannerOn(){ const v = (S.items.get("settings") || {}).deskPlanner; if (v !== undefined) return !!v; try { return localStorage.getItem("planner-desk-planner") === "1"; } catch(_) { return false; } }
 function dailyPlanner(){
   const ds = S.pday || S.today, d = parse(ds);
-  const evs = eventsOn(ds), cls = classesOn(ds);
-  const timed = [...cls.map(c => ({t:"c", id:c.id, title:c.name, s:toMin(c.start), e:toMin(c.end), color:c.color, past:classPast(c)})),
-    ...evs.filter(e => e.time && (!e.endDate || e.endDate === e.date || e.date === ds)).map(e => ({t:"e", id:e.id, title:e.title, s:toMin(e.time), e:e.endTime ? toMin(e.endTime) : toMin(e.time) + 60, color:e.color, past:eventPast(e)}))];
-  let h0 = 7, h1 = 24;
-  for (const x of timed) { h0 = Math.min(h0, Math.floor(x.s / 60)); h1 = Math.max(h1, Math.ceil(Math.max(x.e, x.s + 30) / 60)); }
-  h1 = Math.min(h1, 24); const span = (h1 - h0) * 60;
-  const pct = m => ((m - h0 * 60) / span * 100).toFixed(3);
-  timed.sort((a, b) => a.s - b.s);
-  // 겹치는 일정은 나란히
-  const lanes = []; for (const x of timed) { let i = lanes.findIndex(end => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = Math.max(x.e, x.s + 15); x.lane = i; }
-  const nL = Math.max(1, lanes.length);
-  const hours = Array.from({length: h1 - h0}, (_, i) => h0 + i);
-  const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  const memo = (S.items.get("plan_" + ds) || {}).h || {};
+  const nowH = new Date().getHours();
+  const hours = Array.from({length: 19}, (_, i) => i + 6); // 6시 ~ 24시
   return `<aside class="dplan">
     <div class="dp-date"><button class="dp-nav" data-act="pdayPrev" aria-label="전날">‹</button>
       <div class="dp-d"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
       <button class="dp-nav" data-act="pdayNext" aria-label="다음날">›</button></div>
     <div class="dp-time">
-      ${hours.map((h, i) => `<div class="dp-hour" data-act="pdayAdd" data-time="${pad(h)}:00" style="top:${pct(h*60)}%;height:${(100/(h1-h0)).toFixed(3)}%"><span>${h}</span></div>`).join("")}
-      ${timed.map(x => `<div class="dp-blk ${x.past ? "past" : ""} ${plain(x.color)}" data-act="${x.t === "c" ? "editCourse" : "editEvent"}" data-id="${x.id}" style="top:${pct(Math.max(x.s, h0*60))}%;height:calc(${(Math.max(20, x.e - x.s) / span * 100).toFixed(3)}% - 2px);left:calc(2.2em + ${(x.lane / nL * 100).toFixed(2)}% - ${(x.lane / nL * 2.2).toFixed(2)}em);width:calc(${(100 / nL).toFixed(2)}% - ${(2.2 / nL).toFixed(2)}em - 2px);--c:${esc(bgOf(x.color))}">
-        <b>${esc(x.title)}</b><span>${toHM(x.s)}–${toHM(Math.min(x.e, 1439))}</span></div>`).join("")}
-      ${ds === S.today && nowM >= h0*60 && nowM < h1*60 ? `<div class="dp-now" style="top:${pct(nowM)}%"></div>` : ""}
+      ${hours.map(h => `<label class="dp-row ${ds === S.today && h === nowH ? "now" : ""}"><span>${h}</span><input class="dp-in" data-plan="${h}" data-date="${ds}" value="${esc(memo[h] || "")}" autocomplete="off" spellcheck="false"></label>`).join("")}
     </div>
   </aside>`;
 }
+function savePlan(el){
+  const ds = el.dataset.date, id = "plan_" + ds, cur = S.items.get(id) || {kind:"plan", date:ds, h:{}};
+  const h = {...(cur.h || {})}, v = el.value.trim();
+  if ((h[el.dataset.plan] || "") === v) return;
+  if (v) h[el.dataset.plan] = v; else delete h[el.dataset.plan];
+  save(id, {kind:"plan", date:ds, h});
+}
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches(".dp-in")) savePlan(e.target); });
+document.addEventListener("keydown", e => {
+  if (!e.target.matches || !e.target.matches(".dp-in") || e.isComposing) return;
+  if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const all = [...document.querySelectorAll(".dp-in")], i = all.indexOf(e.target);
+    const nx = all[i + (e.key === "ArrowUp" ? -1 : 1)];
+    savePlan(e.target); const n2 = nx && document.querySelector(`.dp-in[data-plan="${nx.dataset.plan}"]`);
+    if (n2) n2.focus(); else e.target.blur();
+  }
+  if (e.key === "Escape") e.target.blur();
+});
 
 /* ---------- 월간 날짜 패널: 좌우 스와이프로 하루씩 이동 ---------- */
 function moveSel(n){
@@ -1549,7 +1550,12 @@ function render(){
   document.getElementById("tabs").innerHTML = vis.map(k => `<a href="#${k}" data-v="${k}" class="${k === S.view ? "on" : ""}">${TAB_NAMES[k]}</a>`).join("");
   const view = document.getElementById("view");
   if (S.gate) { view.innerHTML = S.gate; return; }
-  if (S.desk) { view.innerHTML = viewDesk(); return; }
+  if (S.desk) {
+    const ae = document.activeElement, pin = ae && ae.classList && ae.classList.contains("dp-in") ? [ae.dataset.date, ae.dataset.plan, ae.value, ae.selectionStart, ae.selectionEnd] : null;
+    view.innerHTML = viewDesk();
+    if (pin) { const el = view.querySelector(`.dp-in[data-date="${pin[0]}"][data-plan="${pin[1]}"]`); if (el) { el.value = pin[2]; el.focus(); el.setSelectionRange(pin[3], pin[4]); } }
+    return;
+  }
   // keep focus / typed text across re-renders
   const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.keep;
   const kept = {};
@@ -1806,7 +1812,6 @@ document.getElementById("view").addEventListener("click", e => {
     case "deskPlanner": { const v = !deskPlannerOn(); try { localStorage.setItem("planner-desk-planner", v ? "1" : "0"); } catch(_){} if (S.col) saveSettings({deskPlanner: v}); else render(); break; }
     case "pdayPrev": S.pday = ymd(addDays(parse(S.pday || S.today), -1)); render(); break;
     case "pdayNext": S.pday = ymd(addDays(parse(S.pday || S.today), 1)); render(); break;
-    case "pdayAdd": eventModal(null, S.pday || S.today, el.dataset.time); break;
     case "deskRoutine": deskRoutineModal(ds); break;
     case "deskSize": deskSizeModal(); break;
     case "ttAdd": courseModal(null); break;
