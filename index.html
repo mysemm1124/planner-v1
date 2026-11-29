@@ -237,6 +237,14 @@ body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .dp-now{position:absolute;left:2em;right:0;border-top:2px solid var(--accent);pointer-events:none}
 .dp-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
 body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+/* 일간 = 플래너 (웹/앱) */
+.dp-web{padding:12px 14px 16px}
+.dp-web .dp-hint{font-size:12px;margin-bottom:10px}
+.dp-web .dp-time{font-size:15px;-webkit-touch-callout:none;-webkit-user-select:none}
+.dp-web .dp-hour span{width:2.4em}
+.dp-web .dp-blk b{font-size:.85em}
+.dp-web .dp-in{font-size:16px} /* iOS 확대 방지 */
+.dp-web .dp-x{width:1.6em;height:1.6em;font-size:1em}
 /* desk routine badge */
 .dcell .n{display:flex;align-items:center;gap:.4em}
 .rt{display:inline-flex;align-items:center;gap:.2em;color:var(--muted);font-size:.85em;font-weight:500;padding:.05em .3em;border-radius:999px;cursor:pointer}
@@ -723,6 +731,11 @@ function viewToday(){
       ${isPast ? `<div class="muted" style="font-size:12.5px;margin-top:6px">지난 날짜야. 못 끝낸 할 일은 자동으로 오늘로 옮겨졌어.</div>` : ""}
       ${dayDetail(ds, false)}
     </div>
+    <div class="card panel dp-web" style="margin-top:14px">
+      <div class="sect-title" style="margin-bottom:4px">시간대별 계획</div>
+      <div class="muted dp-hint">${matchMedia("(hover:none)").matches ? "빈 시간을 탭하면 메모 추가 · 꾹 누른 채 끌면 여러 시간" : "빈 시간을 드래그해서 메모 추가"}</div>
+      ${planTimeline(ds, true)}
+    </div>
   </div>`;
 }
 
@@ -1171,6 +1184,15 @@ function planBlocks(ds){
 function deskPlanW(){ const v = (S.items.get("settings") || {}).deskPlanW; if (v) return v; try { return +localStorage.getItem("planner-desk-planw") || 24; } catch(_) { return 24; } }
 function dailyPlanner(){
   const ds = S.pday || S.today, d = parse(ds);
+  return `<div class="dp-split" title="드래그해서 너비 조절"></div><aside class="dplan" style="flex-basis:${deskPlanW()}%">
+    <div class="dp-date"><button class="dp-nav" data-act="pdayPrev" aria-label="전날">‹</button>
+      <div class="dp-d"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
+      <button class="dp-nav" data-act="pdayNext" aria-label="다음날">›</button></div>
+    ${planTimeline(ds)}
+  </aside>`;
+}
+const PLAN_ROW_PX = 52; // 웹/앱 일간에서 한 시간 높이
+function planTimeline(ds, fixed){
   const evs = eventsOn(ds), cls = classesOn(ds), memos = planBlocks(ds);
   const pn = S.pnew && S.pnew.ds === ds ? S.pnew : null;
   const items = [
@@ -1202,17 +1224,12 @@ function dailyPlanner(){
                  : `<b>${esc(x.title)}</b>`}<span>${x.ms}:00–${x.me}:00</span></div>`
     : `<div class="dp-blk ${x.past ? "past" : ""} ${plain(x.color)}" data-act="${x.t === "c" ? "editCourse" : "editEvent"}" data-id="${x.id}" style="${pos(x)};--c:${esc(bgOf(x.color))}">
         <b>${esc(x.title)}</b><span>${toHM(x.s)}–${toHM(Math.min(x.e, 1439))}</span></div>`;
-  return `<div class="dp-split" title="드래그해서 너비 조절"></div><aside class="dplan" style="flex-basis:${deskPlanW()}%">
-    <div class="dp-date"><button class="dp-nav" data-act="pdayPrev" aria-label="전날">‹</button>
-      <div class="dp-d"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
-      <button class="dp-nav" data-act="pdayNext" aria-label="다음날">›</button></div>
-    <div class="dp-time" data-h0="${h0}" data-h1="${h1}" data-date="${ds}">
+  return `<div class="dp-time" data-h0="${h0}" data-h1="${h1}" data-date="${ds}" ${fixed ? `style="height:${(h1 - h0) * PLAN_ROW_PX}px"` : ""}>
       ${Array.from({length: h1 - h0}, (_, i) => `<div class="dp-hour" style="top:${pct((h0+i)*60)}%;height:${(100/(h1-h0)).toFixed(3)}%"><span>${h0 + i}</span></div>`).join("")}
       ${items.map(blk).join("")}
       <div class="dp-ghost" hidden></div>
       ${ds === S.today && nowM >= h0*60 && nowM < h1*60 ? `<div class="dp-now" style="top:${pct(nowM)}%"></div>` : ""}
-    </div>
-  </aside>`;
+    </div>`;
 }
 const newPlanId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function putPlan(ds, blocks){
@@ -1228,7 +1245,7 @@ function commitPlan(el){
   else { const cur = bl.find(x => x.id === el.dataset.mid); if (!cur) { render(); return; } if (cur.t === v) { render(); return; } if (v) cur.t = v; else bl.splice(bl.indexOf(cur), 1); }
   putPlan(ds, bl);
 }
-function focusPlanEditor(){ const el = document.querySelector(".dp-blk.editing .dp-in"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+function focusPlanEditor(){ const el = document.querySelector(".dp-blk.editing .dp-in"); if (el) { el.focus({preventScroll:true}); el.setSelectionRange(el.value.length, el.value.length); } }
 document.addEventListener("focusout", e => { if (!S.rendering && e.target.matches && e.target.matches(".dp-in")) commitPlan(e.target); });
 document.addEventListener("keydown", e => {
   if (!e.target.matches || !e.target.matches(".dp-in") || e.isComposing) return;
@@ -1252,6 +1269,36 @@ document.addEventListener("keydown", e => {
     const h = hourAt(tm, e.clientY); drag = {tm, a:h, b:h, ds:tm.dataset.date, onBlk, x:e.clientX, y:e.clientY, moved:!onBlk};
     if (!onBlk) paint();
   });
+  // 터치: 꾹 누르면(0.35초) 드래그 모드, 그냥 움직이면 스크롤
+  let lp = null;
+  document.addEventListener("touchstart", e => {
+    const tm = e.target.closest && e.target.closest(".dp-time"); if (!tm || e.touches.length > 1 || e.target.closest(".dp-x, .editing")) return;
+    const t = e.touches[0];
+    lp = {x:t.clientX, y:t.clientY, timer:setTimeout(() => {
+      if (!lp) return;
+      if (document.activeElement && document.activeElement.matches && document.activeElement.matches(".dp-in")) document.activeElement.blur();
+      const tm2 = document.querySelector(`.dp-time[data-date="${tm.dataset.date}"]`) || tm;
+      const h = hourAt(tm2, lp.y); drag = {tm:tm2, a:h, b:h, ds:tm2.dataset.date, moved:true, touch:true}; paint();
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, 350)};
+  }, {passive:true});
+  document.addEventListener("touchmove", e => {
+    if (!lp) return;
+    const t = e.touches[0];
+    if (drag && drag.touch) { e.preventDefault(); drag.b = hourAt(drag.tm, t.clientY); paint(); return; }
+    if (Math.hypot(t.clientX - lp.x, t.clientY - lp.y) > 8) { clearTimeout(lp.timer); lp = null; }
+  }, {passive:false});
+  document.addEventListener("touchend", e => {
+    if (lp) clearTimeout(lp.timer); lp = null;
+    if (drag && drag.touch) {
+      e.preventDefault(); // 뒤따르는 마우스 이벤트/클릭 막기
+      const d = drag; drag = null;
+      S.pnew = {ds:d.ds, s:Math.min(d.a, d.b), e:Math.max(d.a, d.b) + 1}; S.pedit = null;
+      render(); focusPlanEditor();
+    }
+  }, {passive:false});
+  document.addEventListener("touchcancel", () => { if (lp) clearTimeout(lp.timer); lp = null; if (drag && drag.touch) { drag = null; render(); } });
+  document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".dp-time")) e.preventDefault(); });
   document.addEventListener("click", e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
   const paint = () => {
     const g = drag.tm.querySelector(".dp-ghost"), h0 = +drag.tm.dataset.h0, h1 = +drag.tm.dataset.h1, s = Math.min(drag.a, drag.b), e = Math.max(drag.a, drag.b) + 1;
@@ -1662,9 +1709,14 @@ function render(){
   const kept = {};
   view.querySelectorAll("[data-keep]").forEach(el => { if (el.value) kept[el.dataset.keep] = el.value; });
   const sel = keep ? [ae.selectionStart, ae.selectionEnd] : null;
+  const pae = ae && ae.classList && ae.classList.contains("dp-in") ? [ae.dataset.date, ae.dataset.plan, ae.value, ae.selectionStart, ae.selectionEnd] : null;
+  S.rendering = true;
   view.innerHTML = S.view === "week" ? viewWeek() : S.view === "today" ? viewToday() : S.view === "checklist" ? viewChecklist() : S.view === "timetable" ? viewTimetable() : S.view === "presets" ? viewPresets() : viewMonth();
   view.querySelectorAll("[data-keep]").forEach(el => { if (kept[el.dataset.keep]) el.value = kept[el.dataset.keep]; });
+  S.rendering = false;
   if (keep) { const el = view.querySelector(`[data-keep="${CSS.escape(keep)}"]`); if (el) { el.focus(); try { el.setSelectionRange(...sel); } catch(_){} } }
+  if (pae) { const el = view.querySelector(`.dp-in[data-date="${pae[0]}"][data-plan="${pae[1]}"]`); if (el) { el.value = pae[2]; el.focus({preventScroll:true}); el.setSelectionRange(pae[3], pae[4]); } }
+
 }
 
 /* ---------- routing ---------- */
@@ -1911,8 +1963,8 @@ document.getElementById("view").addEventListener("click", e => {
     }
     case "deskDay": if (deskPlannerOn() && S.pday !== ds) { S.pday = ds; render(); } eventModal(null, ds); break;
     case "deskPlanner": { const v = !deskPlannerOn(); try { localStorage.setItem("planner-desk-planner", v ? "1" : "0"); } catch(_){} if (S.col) saveSettings({deskPlanner: v}); else render(); break; }
-    case "pedit": S.pedit = el.dataset.mid; S.peditDs = S.pday || S.today; S.pnew = null; render(); focusPlanEditor(); break;
-    case "pdel": { const ds = S.pday || S.today; putPlan(ds, planBlocks(ds).filter(x => x.id !== el.dataset.mid)); break; }
+    case "pedit": S.pedit = el.dataset.mid; S.peditDs = el.closest(".dp-time").dataset.date; S.pnew = null; render(); focusPlanEditor(); break;
+    case "pdel": { const ds = el.closest(".dp-time").dataset.date; putPlan(ds, planBlocks(ds).filter(x => x.id !== el.dataset.mid)); break; }
     case "pdayPrev": S.pday = ymd(addDays(parse(S.pday || S.today), -1)); render(); break;
     case "pdayNext": S.pday = ymd(addDays(parse(S.pday || S.today), 1)); render(); break;
     case "deskRoutine": deskRoutineModal(ds); break;
