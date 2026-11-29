@@ -1183,10 +1183,18 @@ function dailyPlanner(){
   h1 = Math.min(h1, 24); const span = (h1 - h0) * 60;
   const pct = m => ((m - h0 * 60) / span * 100).toFixed(3);
   items.sort((a, b) => a.s - b.s || b.e - a.e);
-  const lanes = []; for (const x of items) { let i = lanes.findIndex(end => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = Math.max(x.e, x.s + 15); x.lane = i; }
-  const nL = Math.max(1, lanes.length);
+  // 겹치는 것끼리만 나란히 (겹치지 않는 블록은 전체 너비)
+  let group = [], lanes = [], gEnd = -1;
+  const flush = () => { for (const g of group) g.nL = lanes.length; group = []; lanes = []; };
+  for (const x of items) {
+    const e = Math.max(x.e, x.s + 15);
+    if (x.s >= gEnd) { flush(); gEnd = -1; }
+    let i = lanes.findIndex(end => end <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); }
+    lanes[i] = e; x.lane = i; group.push(x); gEnd = Math.max(gEnd, e);
+  }
+  flush();
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-  const pos = x => `top:${pct(Math.max(x.s, h0*60))}%;height:calc(${(Math.max(20, x.e - x.s) / span * 100).toFixed(3)}% - 2px);left:calc(2.2em + ${(x.lane / nL * 100).toFixed(2)}% - ${(x.lane / nL * 2.2).toFixed(2)}em);width:calc(${(100 / nL).toFixed(2)}% - ${(2.2 / nL).toFixed(2)}em - 2px)`;
+  const pos = x => `top:${pct(Math.max(x.s, h0*60))}%;height:calc(${(Math.max(20, x.e - x.s) / span * 100).toFixed(3)}% - 2px);left:calc(2.2em + ${(x.lane / x.nL * 100).toFixed(2)}% - ${(x.lane / x.nL * 2.2).toFixed(2)}em);width:calc(${(100 / x.nL).toFixed(2)}% - ${(2.2 / x.nL).toFixed(2)}em - 2px)`;
   const blk = x => x.t === "m"
     ? `<div class="dp-blk memo ${x.edit ? "editing" : ""}" ${x.edit ? "" : `data-act="pedit" data-s="${x.ms}"`} style="${pos(x)}">
         ${x.isNew ? "" : `<button class="dp-x" data-act="pdel" data-s="${x.ms}" title="삭제" aria-label="삭제">×</button>`}
