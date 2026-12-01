@@ -245,6 +245,11 @@ body.desk .desk .btn.on{background:var(--accent);color:var(--on-accent);border-c
 .dp-web .dp-blk b{font-size:.85em}
 .dp-web .dp-in{font-size:16px} /* iOS 확대 방지 */
 .dp-web .dp-x{width:1.6em;height:1.6em;font-size:1em}
+/* 학기 기간 */
+.tt-term{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 12px;font-size:13.5px}
+.tt-term>span:first-child{font-weight:600}
+.tt-date{font:inherit;font-size:16px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.tt-term-note{font-size:12px;flex-basis:100%}
 /* desk routine badge */
 .dcell .n{display:flex;align-items:center;gap:.4em}
 .rt{display:inline-flex;align-items:center;gap:.2em;color:var(--muted);font-size:.85em;font-weight:500;padding:.05em .3em;border-radius:999px;cursor:pointer}
@@ -796,8 +801,11 @@ const DAY_KO = {"월":1,"화":2,"수":3,"목":4,"금":5,"토":6,"일":0};
 const toMin = t => { const [h,m] = String(t).split(":").map(Number); return h*60 + (m||0); };
 const toHM = m => pad(Math.floor(m/60)) + ":" + pad(m%60);
 const courses = () => all("course").sort((a,b) => (a.created||0)-(b.created||0));
+function termOf(){ const st = S.items.get("settings") || {}; return {s: st.termStart || "", e: st.termEnd || ""}; }
+function inTerm(ds){ const t = termOf(); return !(t.s && ds < t.s) && !(t.e && ds > t.e); }
 function classesOn(ds){
   const dow = parse(ds).getDay(), out = [];
+  if (!inTerm(ds)) return out; // 개강 전·종강 후에는 수업 안 보이게
   for (const c of courses()) for (const sl of (c.slots||[])) if (sl.day === dow) out.push({id:c.id, ds, name:c.name, room:c.room, color:c.color, start:sl.start, end:sl.end});
   return out.sort((a,b) => toMin(a.start) - toMin(b.start));
 }
@@ -822,6 +830,12 @@ function viewTimetable(){
   return `<div class="bar"><h2>시간표</h2><span class="spacer"></span>
       <button class="btn" data-act="ttImport">이미지로 불러오기</button>
       <button class="btn primary" data-act="ttAdd">+ 수업</button></div>
+    ${(() => { const t = termOf(), off = !inTerm(S.today);
+      return `<div class="tt-term"><span>학기 기간</span>
+        <input type="date" class="tt-date" data-term="termStart" value="${esc(t.s)}" aria-label="개강일">
+        <span>~</span>
+        <input type="date" class="tt-date" data-term="termEnd" value="${esc(t.e)}" aria-label="종강일">
+        <span class="muted tt-term-note">${t.s || t.e ? (off ? "지금은 학기 기간이 아니라서 달력에 수업이 안 보여" : "이 기간에만 달력·주간·일간에 수업이 보여") : "개강·종강일을 넣으면 그 기간에만 수업이 보여"}</span></div>`; })()}
     <div class="card tt-wrap">
       <div class="tt" style="grid-template-columns:34px repeat(${days.length},1fr)">
         <div class="tt-head"></div>${days.map(d => `<div class="tt-head">${WD[d]}</div>`).join("")}
@@ -1738,6 +1752,13 @@ function route(){
   S.view = vis.includes(h) ? h : vis[0];
   render();
 }
+document.addEventListener("change", e => {
+  const el = e.target; if (!el.matches || !el.matches(".tt-date")) return;
+  const t = termOf(), patch = {[el.dataset.term]: el.value || ""};
+  const ns = el.dataset.term === "termStart" ? el.value : t.s, ne = el.dataset.term === "termEnd" ? el.value : t.e;
+  if (ns && ne && ns > ne) { alert("종강일이 개강일보다 빨라"); el.value = t[el.dataset.term === "termStart" ? "s" : "e"]; return; }
+  saveSettings(patch);
+});
 function saveSettings(patch){
   const cur = S.items.get("settings") || {};
   const next = {...cur, ...patch, kind:"settings"};
