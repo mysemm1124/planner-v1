@@ -207,7 +207,7 @@ body.desk .modal{box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .dp-split:hover,.dp-resizing .dp-split{background:var(--accent)}
 .dp-resizing,.dp-resizing *{cursor:col-resize!important;user-select:none!important}
 .dp-date{display:flex;align-items:center;gap:.4em;padding:.15em 0 .5em}
-.dp-d{flex:1;text-align:center;line-height:1.2}
+.dp-d{flex:1;text-align:center;line-height:1.2;cursor:pointer;user-select:none}
 .dp-d b{display:block;font-size:1.05em}
 .dp-d span{font-size:.75em;color:var(--muted)}
 .dp-nav{border:0;background:transparent;color:var(--muted);font-size:1.2em;width:1.6em;height:1.6em;border-radius:50%;cursor:pointer}
@@ -1200,7 +1200,7 @@ function dailyPlanner(){
   const ds = S.pday || S.today, d = parse(ds);
   return `<div class="dp-split" title="드래그해서 너비 조절"></div><aside class="dplan" style="flex-basis:${deskPlanW()}%">
     <div class="dp-date"><button class="dp-nav" data-act="pdayPrev" aria-label="전날">‹</button>
-      <div class="dp-d"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
+      <div class="dp-d" title="더블클릭하면 오늘로"><b>${d.getMonth()+1}월 ${d.getDate()}일</b><span>${WD[d.getDay()]}요일${ds === S.today ? " · 오늘" : ""}</span></div>
       <button class="dp-nav" data-act="pdayNext" aria-label="다음날">›</button></div>
     ${planTimeline(ds)}
   </aside>`;
@@ -1265,6 +1265,12 @@ document.addEventListener("keydown", e => {
   if (!e.target.matches || !e.target.matches(".dp-in") || e.isComposing) return;
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.target.blur(); }
   if (e.key === "Escape") { e.target.dataset.cancel = "1"; e.target.blur(); }
+});
+// 플래너 날짜 더블클릭 → 플래너만 오늘로
+document.addEventListener("dblclick", e => {
+  if (!e.target.closest || !e.target.closest(".dp-d")) return;
+  window.getSelection().removeAllRanges();
+  if ((S.pday || S.today) !== S.today) { S.pday = S.today; render(); }
 });
 // 빈 시간대 드래그(또는 클릭) → 새 메모 / 가운데 선 드래그 → 너비 조절
 (() => {
