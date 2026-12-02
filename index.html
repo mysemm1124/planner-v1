@@ -1266,12 +1266,19 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.target.blur(); }
   if (e.key === "Escape") { e.target.dataset.cancel = "1"; e.target.blur(); }
 });
-// 플래너 날짜 더블클릭 → 플래너만 오늘로
-document.addEventListener("dblclick", e => {
-  if (!e.target.closest || !e.target.closest(".dp-d")) return;
-  window.getSelection().removeAllRanges();
-  if ((S.pday || S.today) !== S.today) { S.pday = S.today; render(); }
-});
+// 플래너 날짜 더블클릭(더블탭) → 플래너만 오늘로
+// dblclick 이벤트 대신 직접 두 번 누름을 잼 (배경화면 앱·화면 갱신 중에도 되게)
+(() => {
+  let last = 0;
+  document.addEventListener("pointerdown", e => {
+    if (!e.target.closest || !e.target.closest(".dp-d")) { last = 0; return; }
+    const now = Date.now();
+    if (now - last < 450) {
+      last = 0; e.preventDefault();
+      if ((S.pday || S.today) !== S.today) { S.pday = S.today; render(); }
+    } else last = now;
+  }, true);
+})();
 // 빈 시간대 드래그(또는 클릭) → 새 메모 / 가운데 선 드래그 → 너비 조절
 (() => {
   let drag = null, swallow = false;
